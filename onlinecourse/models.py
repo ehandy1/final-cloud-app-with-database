@@ -132,3 +132,41 @@ class Enrollment(models.Model):
 #    enrollment = models.ForeignKey(Enrollment, on_delete=models.CASCADE)
 #    choices = models.ManyToManyField(Choice)
 #    Other fields and methods you would like to design
+
+class Question(models.Model):
+    """An exam question associated with a lesson."""
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE)
+    question_text = models.CharField(max_length=500)
+    grade = models.IntegerField(default=1)
+
+    def __str__(self):
+        return self.question_text
+
+    def is_get_score(self, selected_ids):
+        """Award points only when the exact correct choices are selected."""
+        correct_ids = set(
+            self.choice_set.filter(is_correct=True).values_list("id", flat=True)
+        )
+        return bool(correct_ids) and correct_ids == set(
+            int(choice_id) for choice_id in selected_ids
+        )
+
+
+class Choice(models.Model):
+    """A possible answer to an exam question."""
+    question = models.ForeignKey(Question, on_delete=models.CASCADE)
+    choice_text = models.CharField(max_length=500)
+    is_correct = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.choice_text
+
+
+class Submission(models.Model):
+    """A learner's submitted exam answers."""
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.CASCADE)
+    choices = models.ManyToManyField(Choice, blank=True)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Submission {self.id} - {self.enrollment.user.username}"

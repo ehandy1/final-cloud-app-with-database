@@ -86,7 +86,7 @@ class CourseListView(generic.ListView):
 
 class CourseDetailView(generic.DetailView):
     model = Course
-    template_name = 'onlinecourse/course_detail_bootstrap.html'
+    template_name = 'onlinecourse/course_details_bootstrap.html'
 
 
 def enroll(request, course_id):
@@ -134,3 +134,93 @@ def enroll(request, course_id):
 
 
 
+
+
+from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
+from .models import Choice, Submission
+
+
+@login_required
+@require_POST
+def submit(request, course_id):
+    """Save the answers selected by an enrolled student."""
+    course = get_object_or_404(Course, pk=course_id)
+    enrollment = get_object_or_404(
+        Enrollment, user=request.user, course=course
+    )
+    submission = Submission.objects.create(enrollment=enrollment)
+
+    selected_ids = []
+    for key, value in request.POST.items():
+        if key.startswith("choice_") and value.isdigit():
+            selected_ids.append(int(value))
+
+    valid_choices = Choice.objects.filter(
+        id__in=selected_ids,
+        question__lesson__course=course
+    )
+    submission.choices.set(valid_choices)
+
+    return redirect(
+        "onlinecourse:show_exam_result",
+        course_id=course.id,
+        submission_id=submission.id,
+    )
+
+
+@login_required
+def show_exam_result(request, course_id, submission_id):
+    """Grade the submitted exam and display the results."""
+    course = get_object_or_404(Course, pk=course_id)
+    submission = get_object_or_404(
+        Submission,
+        pk=submission_id,
+        enrollment__user=request.user,
+        enrollment__course=course,
+    )
+
+    selected_ids = set(
+        submission.choices.values_list("id", flat=True)
+    )
+    questions = course.lesson_set.all().prefetch_related(
+        "question_set__choice_set"
+    )
+
+    results = []
+    score = 0
+    possible = 0
+
+    for lesson in questions:
+        for question in lesson.question_set.all():
+            choices = list(question.choice_set.all())
+            correct = question.is_get_score(
+                selected_ids.intersection(
+                    choice.id for choice in choices
+                )
+            )
+            possible += question.grade
+            if correct:
+                score += question.grade
+
+            results.append({
+                "question": question,
+                "choices": choices,
+                "selected_ids": selected_ids,
+                "correct": correct,
+            })
+
+    percentage = round(score * 100 / possible, 1) if possible else 0
+
+    return render(
+        request,
+        "onlinecourse/exam_result.html",
+        {
+            "course": course,
+            "results": results,
+            "score": score,
+            "possible": possible,
+            "percentage": percentage,
+            "passed": percentage >= 70,
+        },
+    )

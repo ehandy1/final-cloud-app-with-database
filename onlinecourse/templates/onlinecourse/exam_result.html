@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Exam Results</title>
+    <link rel="stylesheet"
+          href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+</head>
+<body>
+<div class="container mt-5 mb-5">
+    <h1>{{ course.name }} — Exam Results</h1>
+
+    {% if passed %}
+    <div class="alert alert-success">
+        <h2>Congratulations!</h2>
+        <p>You successfully passed the exam.</p>
+    </div>
+    {% else %}
+    <div class="alert alert-warning">
+        <h2>Keep Practicing!</h2>
+        <p>You did not reach the passing score.</p>
+    </div>
+    {% endif %}
+
+    <h3>Score: {{ score }}/{{ possible }} ({{ percentage }}%)</h3>
+    <hr>
+
+    <h3>Exam Results</h3>
+    {% for item in results %}
+    <div class="card mt-3">
+        <div class="card-header">
+            <strong>{{ item.question.question_text }}</strong>
+            {% if item.correct %}
+                <span class="badge badge-success">Correct</span>
+            {% else %}
+                <span class="badge badge-danger">Incorrect</span>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            {% for choice in item.choices %}
+            <p>
+                {% if choice.id in item.selected_ids %}
+                    &#9745;
+                {% else %}
+                    &#9744;
+                {% endif %}
+                {{ choice.choice_text }}
+                {% if choice.is_correct %}
+                    <span class="text-success">(Correct answer)</span>
+                {% endif %}
+            </p>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+
+    <a class="btn btn-primary mt-4"
+       href="{% url 'onlinecourse:course_details' course.id %}">
+       Back to Course
+    </a>
+</div>
+</body>
+</html>
